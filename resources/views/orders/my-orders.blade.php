@@ -107,7 +107,7 @@ function muatRiwayatPesanan() {
                 ongkir: Number(o.ongkir || 0),
                 subtotal: Math.max(0, Number(o.total_harga || 0) - Number(o.ongkir || 0)),
                 total: Number(o.total_harga || 0),
-                status: o.status,
+                status: o.status, // 'menunggu_verifikasi', 'diproses', 'dikirim', 'selesai', 'ditolak'
                 payment_method: o.metode_pembayaran || 'Transfer Bank',
                 payment_status: o.status === 'menunggu_verifikasi' ? 'Menunggu Verifikasi' : (o.status === 'ditolak' ? 'Ditolak' : 'Terverifikasi'),
                 created_at: o.tanggal_transaksi,
@@ -152,47 +152,99 @@ function renderPesananList(list) {
     empty.classList.add('hidden');
 
     container.innerHTML = list.map(order => {
-        const isDiantar = order.is_diantar || (order.shipping_method !== 'pickup');
+        const isDiantar = order.shipping_method !== 'pickup';
         const ongkirCost = order.ongkir || 0;
         const shippingLabel = order.shipping_label || (isDiantar ? 'Kurir Toko (Diantar Langsung)' : 'Ambil Sendiri di Toko');
 
-        // Status badge & notification box
+        // ==========================================
+        // LOGIKA STATUS BARU BERDASARKAN DATABASE
+        // ==========================================
         let statusBadgeHtml = '';
         let notifKeteranganHtml = '';
+        const currentStatus = (order.status || '').toLowerCase();
 
-        if (isDiantar) {
+        if (currentStatus === 'selesai') {
             statusBadgeHtml = `
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Sedang Diproses & Siap Diantar 🛵
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-green-100 text-green-800 border border-green-300">
+                    <span class="w-2 h-2 rounded-full bg-green-500"></span> Selesai ✔️
                 </span>
             `;
             notifKeteranganHtml = `
-                <div class="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-start gap-2">
-                    <span class="text-base shrink-0">🚚</span>
+                <div class="mt-3 p-3 bg-green-50 border border-green-200 rounded-xl text-xs text-green-800 flex items-start gap-2">
+                    <span class="text-base shrink-0">✅</span>
                     <div>
-                        <span class="font-bold">Keterangan: Barang Sedang Diproses Toko</span>
-                        <p class="mt-0.5 text-neutral-600">Barang sedang disiapkan di gudang toko untuk segera diantar oleh kurir ke alamat: <strong>${order.alamat}</strong>.</p>
+                        <span class="font-bold">Pesanan Telah Selesai</span>
+                        <p class="mt-0.5 text-neutral-600">Pesanan telah diterima dan diselesaikan. Terima kasih telah berbelanja di SIMANTAP!</p>
                     </div>
                 </div>
             `;
-        } else {
+        } else if (currentStatus === 'dikirim') {
             statusBadgeHtml = `
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-300">
-                    <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
-                    Sedang Diproses (Siap Diambil) 🏪
+                    <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span> Sedang Dikirim 🚚
                 </span>
             `;
             notifKeteranganHtml = `
                 <div class="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-800 flex items-start gap-2">
-                    <span class="text-base shrink-0">🏪</span>
+                    <span class="text-base shrink-0">🚚</span>
                     <div>
-                        <span class="font-bold">Keterangan: Barang Sedang Diproses di Toko</span>
-                        <p class="mt-0.5 text-neutral-600">Barang sedang disiapkan di toko SIMANTAP dan siap Anda ambil setelah konfirmasi pembayaran.</p>
+                        <span class="font-bold">Pesanan Dalam Perjalanan</span>
+                        <p class="mt-0.5 text-neutral-600">Barang sedang dalam proses pengantaran oleh kurir ke alamat Anda.</p>
                     </div>
                 </div>
             `;
+        } else if (currentStatus === 'ditolak') {
+            statusBadgeHtml = `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-300">
+                    <span class="w-2 h-2 rounded-full bg-red-500"></span> Ditolak ❌
+                </span>
+            `;
+            notifKeteranganHtml = `
+                <div class="mt-3 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 flex items-start gap-2">
+                    <span class="text-base shrink-0">❌</span>
+                    <div>
+                        <span class="font-bold">Pesanan Ditolak</span>
+                        <p class="mt-0.5 text-neutral-600">Pesanan dibatalkan atau bukti pembayaran ditolak. Silakan hubungi admin.</p>
+                    </div>
+                </div>
+            `;
+        } else {
+            // Menunggu verifikasi / diproses
+            if (isDiantar) {
+                statusBadgeHtml = `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        Sedang Diproses & Siap Diantar 🛵
+                    </span>
+                `;
+                notifKeteranganHtml = `
+                    <div class="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-start gap-2">
+                        <span class="text-base shrink-0">🚚</span>
+                        <div>
+                            <span class="font-bold">Keterangan: Barang Sedang Diproses Toko</span>
+                            <p class="mt-0.5 text-neutral-600">Barang sedang disiapkan di gudang toko untuk segera diantar oleh kurir ke alamat: <strong>${order.alamat}</strong>.</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                statusBadgeHtml = `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-300">
+                        <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+                        Sedang Diproses (Siap Diambil) 🏪
+                    </span>
+                `;
+                notifKeteranganHtml = `
+                    <div class="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-800 flex items-start gap-2">
+                        <span class="text-base shrink-0">🏪</span>
+                        <div>
+                            <span class="font-bold">Keterangan: Barang Sedang Diproses di Toko</span>
+                            <p class="mt-0.5 text-neutral-600">Barang sedang disiapkan di toko SIMANTAP dan siap Anda ambil setelah konfirmasi pembayaran.</p>
+                        </div>
+                    </div>
+                `;
+            }
         }
+        // ==========================================
 
         // Render produk list
         const produkHtml = (order.produk || []).map(p => `

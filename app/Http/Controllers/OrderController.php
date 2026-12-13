@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CatatanKeuangan; // <-- TAMBAHAN
 use App\Models\DetailTransaksi;
 use App\Models\Produk;
 use App\Models\Transaksi;
@@ -199,6 +200,17 @@ class OrderController extends Controller
                     $user->update($updateData);
                 }
             }
+
+            // =========================================================
+            // TAMBAHAN: Catat pendapatan otomatis ke Laporan Keuangan
+            // =========================================================
+            CatatanKeuangan::create([
+                'user_id'    => Auth::id(), // bisa null jika checkout sebagai guest
+                'tanggal'    => now(),
+                'nominal'    => $transaksi->total_harga, // Positif = pemasukan
+                'keterangan' => 'Pendapatan Penjualan ' . $kodeTransaksi . ' - ' . $request->nama,
+            ]);
+            // =========================================================
 
             DB::commit();
 

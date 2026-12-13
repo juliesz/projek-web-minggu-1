@@ -19,7 +19,8 @@ class CatatanKeuanganController extends Controller
         $sampai = $request->input('sampai', now()->format('Y-m-d'));
 
         $catatan = CatatanKeuangan::with('user')
-            ->whereBetween('tanggal', [$dari, $sampai])
+            ->whereDate('tanggal', '>=', $dari)
+            ->whereDate('tanggal', '<=', $sampai)
             ->orderBy('tanggal', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -94,7 +95,8 @@ class CatatanKeuanganController extends Controller
         $sampai = $request->input('sampai', now()->format('Y-m-d'));
 
         $catatan = CatatanKeuangan::with('user')
-            ->whereBetween('tanggal', [$dari, $sampai])
+            ->whereDate('tanggal', '>=', $dari)
+            ->whereDate('tanggal', '<=', $sampai)
             ->orderBy('tanggal', 'asc')
             ->get();
 

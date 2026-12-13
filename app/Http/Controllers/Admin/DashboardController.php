@@ -16,6 +16,7 @@ class DashboardController extends Controller
     public function index()
     {
         $totalTransaksiHariIni = Transaksi::whereDate('tanggal_transaksi', today())->count();
+
         $pemasukanHariIni = Transaksi::where('status', 'selesai')
             ->whereDate('tanggal_transaksi', today())
             ->sum('total_harga');
